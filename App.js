@@ -185,7 +185,7 @@ export default function App() {
           <Text style={styles.buttonText}>{isSubmitting ? 'Enviando...' : 'Registrar Ocorrência'}</Text>
         </TouchableOpacity>
       </View>
-      <Text style={styles.footer}>© {new Date().getFullYear()} Policia Militar de São Paulo</Text>
+      <Text style={styles.footer}>© {new Date().getFullYear()} Polícia Militar de São Paulo</Text>
     </ScrollView>
   );
 }
