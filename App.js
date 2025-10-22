@@ -3,46 +3,49 @@ import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, Image 
 import { db } from './firebase.js';
 import { ref, push } from 'firebase/database';
 
+// Componente principal da aplicação (React Native)
 export default function App() {
-  const [nome, setNome] = useState('');
-  const [cpf, setCpf] = useState('');
-  const [telefone, setTelefone] = useState('');
-  const [placa, setPlaca] = useState('');
-  const [modelo, setModelo] = useState('');
-  const [tipo, setTipo] = useState('furto');
-  const [descricao, setDescricao] = useState('');
-  const [mensagem, setMensagem] = useState({ tipo: '', texto: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // Estados do formulário e controle de UI
+  const [nome, setNome] = useState(''); // nome da pessoa que denuncia
+  const [cpf, setCpf] = useState(''); // CPF (string formatada)
+  const [telefone, setTelefone] = useState(''); // telefone (com DDD)
+  const [placa, setPlaca] = useState(''); // placa do veículo
+  const [modelo, setModelo] = useState(''); // modelo do veículo
+  const [tipo, setTipo] = useState('furto'); // tipo de incidente: 'furto' ou 'roubo'
+  const [descricao, setDescricao] = useState(''); // descrição do incidente
+  const [mensagem, setMensagem] = useState({ tipo: '', texto: '' }); // feedback ao usuário (erro/sucesso)
+  const [isSubmitting, setIsSubmitting] = useState(false); // flag para evitar múltiplos envios
 
-  // Validação de CPF
+  // Validação de CPF (algoritmo padrão brasileiro)
   const isValidCPF = (cpf) => {
-    cpf = cpf.replace(/[^\d]/g, '');
-    if (cpf.length !== 11 || /^([0-9])\1+$/.test(cpf)) return false;
+    cpf = cpf.replace(/[^\d]/g, ''); // remove qualquer caractere não numérico
+    if (cpf.length !== 11 || /^([0-9])\1+$/.test(cpf)) return false; // checa repetição ou tamanho incorreto
     let sum = 0;
-    for (let i = 0; i < 9; i++) sum += parseInt(cpf.charAt(i)) * (10 - i);
+    for (let i = 0; i < 9; i++) sum += parseInt(cpf.charAt(i)) * (10 - i); // soma para primeiro dígito verificador
     let firstCheck = (sum * 10) % 11;
     if (firstCheck === 10) firstCheck = 0;
-    if (firstCheck !== parseInt(cpf.charAt(9))) return false;
+    if (firstCheck !== parseInt(cpf.charAt(9))) return false; // compara primeiro dígito verificador
     sum = 0;
-    for (let i = 0; i < 10; i++) sum += parseInt(cpf.charAt(i)) * (11 - i);
+    for (let i = 0; i < 10; i++) sum += parseInt(cpf.charAt(i)) * (11 - i); // soma para segundo dígito verificador
     let secondCheck = (sum * 10) % 11;
     if (secondCheck === 10) secondCheck = 0;
-    return secondCheck === parseInt(cpf.charAt(10));
+    return secondCheck === parseInt(cpf.charAt(10)); // compara segundo dígito verificador
   };
 
-  // Validação de placa (antiga e Mercosul)
+  // Validação de placa (suporta formato Mercosul e antigo)
   const isValidLicensePlate = (plate) => {
-    const mercosul = /^[A-Z]{3}[0-9][A-Z][0-9]{2}$/i;
-    const antigo = /^[A-Z]{3}[0-9]{4}$/i;
+    const mercosul = /^[A-Z]{3}[0-9][A-Z][0-9]{2}$/i; // ex: ABC1D23
+    const antigo = /^[A-Z]{3}[0-9]{4}$/i; // ex: ABC1234
     return mercosul.test(plate) || antigo.test(plate);
   };
 
-  // Validação de telefone: 10 ou 11 dígitos
+  // Validação de telefone: 10 ou 11 dígitos após remover não dígitos
   const isValidPhone = (phone) => {
     const cleaned = phone.replace(/[^\d]/g, '');
     return cleaned.length === 10 || cleaned.length === 11;
   };
 
+  // Validação geral do formulário para habilitar/desabilitar o botão
   const isFormValid = () => {
     return (
       nome &&
@@ -54,6 +57,7 @@ export default function App() {
     );
   };
 
+  // Reseta campos do formulário para estado inicial
   const resetForm = () => {
     setNome('');
     setCpf('');
@@ -64,8 +68,11 @@ export default function App() {
     setDescricao('');
   };
 
+  // Envio do formulário para o Realtime Database do Firebase
   const handleSubmit = async () => {
-    setMensagem({ tipo: '', texto: '' });
+    setMensagem({ tipo: '', texto: '' }); // limpa mensagens anteriores
+
+    // Validações específicas com feedback ao usuário
     if (!isValidCPF(cpf)) {
       setMensagem({ tipo: 'erro', texto: 'Por favor, insira um CPF válido.' });
       return;
@@ -78,8 +85,10 @@ export default function App() {
       setMensagem({ tipo: 'erro', texto: 'Por favor, insira um telefone válido (apenas números, com DDD).' });
       return;
     }
-    setIsSubmitting(true);
+
+    setIsSubmitting(true); // evita múltiplos envios enquanto processa
     try {
+      // push adiciona um novo registro em 'denuncias' com um id gerado automaticamente
       await push(ref(db, 'denuncias'), {
         nome,
         cpf,
@@ -88,29 +97,36 @@ export default function App() {
         modelo,
         tipo,
         descricao,
-        data: new Date().toISOString(),
+        data: new Date().toISOString(), // data/hora em ISO
       });
       setMensagem({ tipo: 'sucesso', texto: 'Boletim de Ocorrência registrado com sucesso!' });
-      resetForm();
+      resetForm(); // limpa o formulário após sucesso
     } catch (error) {
+      // captura e informa erro ao usuário
       setMensagem({ tipo: 'erro', texto: 'Erro ao registrar o boletim. Tente novamente.' });
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  // Renderização da UI
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      {/* Cabeçalho com logo e título */}
       <View style={styles.header}>
-  <Image source={require('./assets/pm.png')} style={styles.logo} />
+        <Image source={require('./assets/pm.png')} style={styles.logo} />
         <Text style={styles.headerTitle}>Denúncia de Veículo Roubado</Text>
       </View>
+
+      {/* Mensagem de feedback (erro ou sucesso) */}
       {mensagem.texto ? (
         <View style={[styles.mensagem, mensagem.tipo === 'erro' ? styles.erro : styles.sucesso]}>
           <Text style={styles.mensagemIcon}>{mensagem.tipo === 'erro' ? '❌' : '✅'}</Text>
           <Text style={styles.mensagemTexto}>{mensagem.texto}</Text>
         </View>
       ) : null}
+
+      {/* Cartão do formulário */}
       <View style={styles.formCard}>
         <TextInput
           style={styles.input}
@@ -152,6 +168,8 @@ export default function App() {
           onChangeText={setModelo}
           placeholderTextColor="#888"
         />
+
+        {/* Picker customizado para tipo de incidente */}
         <View style={styles.pickerContainer}>
           <Text style={styles.label}>Tipo de incidente:</Text>
           <View style={styles.pickerRow}>
@@ -169,6 +187,7 @@ export default function App() {
             </TouchableOpacity>
           </View>
         </View>
+
         <TextInput
           style={[styles.input, { height: 80 }]}
           placeholder="Descrição"
@@ -177,6 +196,8 @@ export default function App() {
           multiline
           placeholderTextColor="#888"
         />
+
+        {/* Botão de envio: desabilitado se formulário inválido ou enviando */}
         <TouchableOpacity
           style={[styles.button, (!isFormValid() || isSubmitting) && styles.buttonDisabled]}
           onPress={handleSubmit}
@@ -185,11 +206,14 @@ export default function App() {
           <Text style={styles.buttonText}>{isSubmitting ? 'Enviando...' : 'Registrar Ocorrência'}</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Rodapé com ano e identificação */}
       <Text style={styles.footer}>© {new Date().getFullYear()} Polícia Militar de São Paulo</Text>
     </ScrollView>
   );
 }
 
+// Estilos do componente (React Native StyleSheet)
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
@@ -204,7 +228,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     marginBottom: 18,
-  backgroundColor: '#1A237E', // azul escuro
+    backgroundColor: '#1A237E', // azul escuro
     paddingVertical: 18,
     borderRadius: 16,
     shadowColor: '#000',
@@ -242,7 +266,7 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 2,
     borderWidth: 1,
-  borderColor: '#1A237E22',
+    borderColor: '#1A237E22',
   },
   input: {
     width: '100%',
@@ -286,11 +310,11 @@ const styles = StyleSheet.create({
     borderColor: '#E5E5E5',
   },
   pickerButtonActive: {
-  backgroundColor: '#1A237E', // azul escuro
-  borderColor: '#1A237E',
+    backgroundColor: '#1A237E', // azul escuro
+    borderColor: '#1A237E',
   },
   pickerButtonText: {
-  color: '#1A237E',
+    color: '#1A237E',
     fontWeight: 'bold',
     fontSize: 15,
   },
@@ -301,7 +325,7 @@ const styles = StyleSheet.create({
     width: '100%',
     paddingVertical: 15,
     borderRadius: 10,
-  backgroundColor: '#1A237E', // azul escuro
+    backgroundColor: '#1A237E', // azul escuro
     alignItems: 'center',
     marginTop: 8,
     marginBottom: 2,
@@ -357,7 +381,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     marginTop: 10,
-  color: '#1A237E',
+    color: '#1A237E',
     textAlign: 'center',
     fontSize: 14,
     alignSelf: 'center',
