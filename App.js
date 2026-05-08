@@ -90,7 +90,7 @@ export default function App() {
     try {
       // push adiciona um novo registro em 'denuncias' com um id gerado automaticamente
       await push(ref(db, 'denuncias'), {
-        nome,
+        name,
         cpf,
         telefone,
         placa,
